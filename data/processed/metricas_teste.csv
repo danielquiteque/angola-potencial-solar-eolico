@@ -1,7 +1,7 @@
-,,MAE,RMSE,R2,MAPE
-ghi,Ingênuo sazonal (t-12),0.344,0.4467,0.5123,6.3993
-ghi,Climatologia (média 3 anos),0.2752,0.3635,0.6771,5.106
-ghi,Gradient Boosting,0.2531,0.3366,0.723,4.7158
-vento100,Ingênuo sazonal (t-12),0.5208,0.6962,0.6758,10.8209
-vento100,Climatologia (média 3 anos),0.4184,0.5521,0.7961,8.7941
-vento100,Gradient Boosting,0.3797,0.5039,0.8302,8.0718
+,,MAE,RMSE,R2,MAPE,R2_ponto,ganho_vs_clim_%
+ghi,Ingênuo sazonal (t-12),0.344,0.4467,0.5123,6.3993,-0.2311,-25.0141
+ghi,Climatologia (média 3 anos),0.2752,0.3635,0.6771,5.106,0.2048,0.0
+ghi,Gradient Boosting,0.2535,0.3359,0.7241,4.7247,0.3315,7.8666
+vento100,Ingênuo sazonal (t-12),0.5638,0.7534,0.6889,10.8209,0.2456,-24.4695
+vento100,Climatologia (média 3 anos),0.4529,0.5972,0.8046,8.7941,0.5177,0.0
+vento100,Gradient Boosting,0.4097,0.5436,0.838,8.0521,0.613,9.5495

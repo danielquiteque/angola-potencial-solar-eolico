@@ -146,8 +146,10 @@ def slide(fundo, corpo, rodape=True):
 
 M, H = D["metricas"], {h["alvo"]: h for h in D["melhores_hiper"]}
 P = D["provincias"]
-red_s = (1 - M["ghi"]["Gradient Boosting"]["MAE"] / M["ghi"]["Ingênuo sazonal (t-12)"]["MAE"]) * 100
-red_v = (1 - M["vento100"]["Gradient Boosting"]["MAE"] / M["vento100"]["Ingênuo sazonal (t-12)"]["MAE"]) * 100
+red_s = M["ghi"]["Gradient Boosting"]["ganho_vs_clim_%"]        # ganho sobre o baseline FORTE (climatologia)
+red_v = M["vento100"]["Gradient Boosting"]["ganho_vs_clim_%"]
+SENS = D["sensibilidade"]
+SP_MIN = br(np.floor(min(r["spearman_vs_base"] for r in SENS) * 100) / 100, 2)  # truncado, nunca arredondado para cima
 
 S = []  # (nome, fundo, html, notas)
 
@@ -156,7 +158,7 @@ S.append(("01_capa", "escuro", f"""
 <div style="position:relative;max-width:1080px;margin-top:120px">
   <div class="kicker">Uma nova geração de especialistas em tecnologia</div>
   <h2 style="font-size:104px">Onde o <em>sol</em> e o <span class="vento">vento</span> podem eletrificar Angola?</h2>
-  <p class="lead" style="font-size:32px">Potencial solar e eólico com 35 anos de dados de satélite da NASA, geoprocessamento e machine learning.</p>
+  <p class="lead" style="font-size:32px">Potencial solar e eólico com 35 anos de dados de satélite e reanálise da NASA, geoprocessamento e machine learning.</p>
   <div style="margin-top:60px;display:flex;gap:22px;align-items:center">
     <div style="width:6px;height:78px;background:#62D6A9;border-radius:3px"></div>
     <div><div style="font-size:36px;font-weight:700;color:#fff">Daniel Quiteque</div>
@@ -168,7 +170,7 @@ S.append(("02_contexto", "principal", f"""
 <div class="kicker">Contexto</div>
 <h2>Muito sol, muito território…<br><em>e metade do país no escuro.</em></h2>
 <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:30px;margin-top:70px">
-  <div class="card"><div class="num ouro">~50%</div><div class="rot">da população angolana ainda <b style="color:#fff">não tem acesso à eletricidade</b>, sobretudo no interior e no sul.</div></div>
+  <div class="card"><div class="num ouro">~48%</div><div class="rot">da população angolana <b style="color:#fff">tem acesso à eletricidade</b>; o restante, sobretudo no interior e no sul, vive sem rede.<br><span style="font-size:17px;color:#8FA6C4">Fonte: Banco Mundial, WDI (2022)</span></div></div>
   <div class="card"><div class="num vento">Norte</div><div class="rot">concentra a geração, com <b style="color:#fff">hidrelétricas no rio Kwanza</b>, vulneráveis a secas.</div></div>
   <div class="card"><div class="num sol">Diesel</div><div class="rot">abastece vilas e serviços fora da rede: <b style="color:#fff">caro, poluente</b> e dependente de logística.</div></div>
 </div>
@@ -214,7 +216,7 @@ S.append(("05_dados", "principal", f"""
 </div></div>""", "Os dados vêm da API NASA POWER, que combina o satélite CERES para radiação e a reanálise MERRA-2 para vento e temperatura. Criei uma grade de 415 pontos recortada pelo contorno de Angola e baixei 420 meses para cada um: 174 mil registros, sem nenhum faltante. É o dado geoespacial do projeto."))
 
 passos = [("#62D6A9", "ETL", "API → grade 0,5° → spatial join com províncias"),
-          ("#FFAD6B", "Física", "FV: GHI × PR(T<sub>célula</sub>)<br>Vento 100 m + Rayleigh → fator de capacidade"),
+          ("#FFAD6B", "Física", "FV: GHI × PR(T<sub>célula</sub>)<br>Vento 100 m com α medido + densidade do ar pela altitude → fator de capacidade"),
           ("#8CC8FF", "EDA", "Sazonalidade, tendência, claridade, complementaridade"),
           ("#C9A7FF", "k-means", "7 atributos padronizados<br>k = 3 por silhouette"),
           ("#F2B544", "Gradient Boosting", "Mês seguinte · busca em grade<br>CV temporal 5 dobras"),
@@ -256,6 +258,7 @@ S.append(("08_vento", "principal", f"""
     <div class="card"><div class="num vento">{br(R['fc_max'] * 100, 1)}<small>%</small></div><div class="rot">fator de capacidade máximo (turbina genérica)</div></div>
   </div>
   <p class="lead" style="font-size:25px">Cuando Cubango, Cunene e o planalto do Moxico têm os melhores ventos. O litoral norte tem pouco vento, e lá o solar distribuído é a aposta.</p>
+  <p class="lead" style="font-size:21px;color:#8FA6C4">Já corrigido: cisalhamento medido em cada ponto (α mediano {br(R['alfa_mediana'], 2)}) e densidade do ar pela altitude (média {br(R['rho_medio'], 2)} kg/m³ a ~{br(R['elev_media'])} m). Sem essa correção, o FC médio seria {br(R['fc_medio_nivel_mar'] * 100, 1)}% em vez de {br(R['fc_medio'] * 100, 1)}%.</p>
 </div>""", f"Segundo resultado: o vento. Em média ele é moderado, {br(R['vento_medio'], 2)} metros por segundo a 100 metros, mas no sul e no planalto leste o fator de capacidade chega a {br(R['fc_max'] * 100, 1)}%. É ali que faz sentido pensar em eólica."))
 
 Z = D["zonas"]
@@ -281,28 +284,31 @@ S.append(("10_provincias", "escuro", f"""
     f'<div style="display:flex;align-items:center;gap:18px"><div style="width:250px;font-size:25px;{"color:#fff;font-weight:700" if i < 3 else "color:#C9D6E8"}">{i + 1}. {p["provincia"]}</div>'
     f'<div style="flex:1;height:44px;background:rgba(255,255,255,.06);border-radius:10px;overflow:hidden"><div style="height:100%;width:{p["indice_hibrido"] / mx * 100:.1f}%;background:{"linear-gradient(90deg,#21918C,#5EC962,#FDE725)" if i < 3 else "linear-gradient(90deg,#2C4F80,#3E6AA3)"};border-radius:10px"></div></div>'
     f'<div style="width:90px;text-align:right;font-family:Space Grotesk;font-size:28px;font-weight:700;color:#fff">{br(p["indice_hibrido"], 1)}</div></div>'
-    for i, p in enumerate(top)) + """</div>
-<p class="lead" style="font-size:22px;margin-top:26px">Índice 0–100: 50% solar + 50% eólico (normalizados), com bônus quando há complementaridade sazonal.</p></div>""",
+    for i, p in enumerate(top)) + """</div>""" + f"""
+<p class="lead" style="font-size:22px;margin-top:22px">Índice 0–100: 50% solar + 50% eólico, com bônus de complementaridade. <b style="color:#62D6A9">Robusto:</b> em 9 combinações de pesos (solar 30–70%, bônus 0–20), Cunene e Cuando Cubango ficam sempre no top 3 (Spearman ≥ {SP_MIN}).</p></div>""",
           "Juntando tudo num índice híbrido, o ranking aponta Cunene, Cuando Cubango e Huíla como prioridades. São províncias do sul, com rede elétrica limitada e expostas a secas. É exatamente onde a energia renovável teria mais impacto."))
 
-linhas = "".join(f'<tr class="{"top" if k == "Gradient Boosting" else ""}"><td>{k}</td><td>{br(M["ghi"][k]["MAE"], 3)}</td><td>{br(M["ghi"][k]["R2"], 2)}</td><td>{br(M["vento100"][k]["MAE"], 3)}</td><td>{br(M["vento100"][k]["R2"], 2)}</td></tr>' for k in M["ghi"])
+linhas = "".join(f'<tr class="{"top" if k == "Gradient Boosting" else ""}"><td>{k.replace(" (média 3 anos)", "").replace(" (t-12)", "")}</td><td>{br(M["ghi"][k]["MAE"], 3)}</td><td>{br(M["ghi"][k]["R2_ponto"], 2)}</td><td>{br(M["vento100"][k]["MAE"], 3)}</td><td>{br(M["vento100"][k]["R2_ponto"], 2)}</td></tr>' for k in M["ghi"])
 S.append(("11_ml", "principal", f"""
 <div class="kicker">Resultado 5 · Previsão do mês seguinte (machine learning)</div>
-<h2 style="font-size:64px">O modelo <em>supera os baselines</em> nos dois recursos</h2>
+<h2 style="font-size:60px">Ganho <em>real, porém modesto</em>, sobre o baseline forte</h2>
 <div style="display:grid;grid-template-columns:830px 1fr;gap:36px;margin-top:44px">
   <div>
-    <div class="card" style="padding:22px 26px"><table><tr><th>Teste 2023–2025</th><th>MAE sol</th><th>R² sol</th><th>MAE vento</th><th>R² vento</th></tr>{linhas}</table></div>
+    <div class="card" style="padding:22px 26px"><table><tr><th>Teste 2023–2025</th><th>MAE sol</th><th>R² ponto* sol</th><th>MAE vento</th><th>R² ponto* vento</th></tr>{linhas}</table><div style="font-size:16px;color:#8FA6C4;margin-top:10px">*R² dentro de cada ponto (mediana de 415): só a habilidade temporal. R² geral: {br(M["ghi"]["Gradient Boosting"]["R2"], 2)} (sol) e {br(M["vento100"]["Gradient Boosting"]["R2"], 2)} (vento).</div></div>
     <div class="card" style="padding:22px 26px;margin-top:20px"><table style="font-size:22px"><tr><th>Hiperparâmetro (CV temporal)</th><th>Sol</th><th>Vento</th></tr>
       <tr><td>learning_rate</td><td>{br(H['ghi']['learning_rate'], 2)}</td><td>{br(H['vento100']['learning_rate'], 2)}</td></tr>
       <tr><td>max_depth · max_iter</td><td>{H['ghi']['max_depth']} · {H['ghi']['max_iter']}</td><td>{H['vento100']['max_depth']} · {H['vento100']['max_iter']}</td></tr>
       <tr><td>MAE validação (5 dobras)</td><td>{br(H['ghi']['mae_cv'], 3)}</td><td>{br(H['vento100']['mae_cv'], 3)}</td></tr></table></div>
+  </div>
+  <div style="align-self:start">
+  <div style="background:#fff;border-radius:22px;padding:16px;box-shadow:0 20px 60px rgba(0,0,0,.35)"><img src="{IMG['prev']}" style="width:100%;display:block"></div>
     <div style="display:flex;gap:20px;margin-top:20px">
-      <div class="card" style="flex:1;padding:20px 24px"><div class="num sol" style="font-size:58px">−{br(red_s)}%</div><div class="rot" style="font-size:20px">de erro no sol vs. ingênuo</div></div>
-      <div class="card" style="flex:1;padding:20px 24px"><div class="num vento" style="font-size:58px">−{br(red_v)}%</div><div class="rot" style="font-size:20px">de erro no vento vs. ingênuo</div></div>
+      <div class="card" style="flex:1;padding:20px 24px"><div class="num sol" style="font-size:58px">−{br(red_s)}%</div><div class="rot" style="font-size:20px">de erro no sol vs. climatologia</div></div>
+      <div class="card" style="flex:1;padding:20px 24px"><div class="num vento" style="font-size:58px">−{br(red_v)}%</div><div class="rot" style="font-size:20px">de erro no vento vs. climatologia</div></div>
     </div>
   </div>
-  <div style="align-self:center;background:#fff;border-radius:22px;padding:16px;box-shadow:0 20px 60px rgba(0,0,0,.35)"><img src="{IMG['prev']}" style="width:100%;display:block"></div>
-</div>""", f"Na previsão do mês seguinte, o gradient boosting venceu os dois baselines no teste de 2023 a 2025, que o modelo nunca viu: R² de {br(M['ghi']['Gradient Boosting']['R2'], 2)} no sol e {br(M['vento100']['Gradient Boosting']['R2'], 2)} no vento, com erro cerca de {br(red_s)}% menor que o baseline ingênuo. Os hiperparâmetros foram escolhidos com validação cruzada temporal. A importância por permutação mostra que a climatologia recente e o mês anterior são as variáveis mais úteis."))
+
+</div>""", f"Aqui sou honesto com os números. O baseline forte é a climatologia, a média dos três anos anteriores para o mesmo mês. Contra ela, o gradient boosting reduz o erro em {br(red_s)}% no sol e {br(red_v)}% no vento, no teste de 2023 a 2025 que o modelo nunca viu. Medido dentro de cada ponto, o R² passa de {br(M['ghi']['Climatologia (média 3 anos)']['R2_ponto'], 2)} para {br(M['ghi']['Gradient Boosting']['R2_ponto'], 2)} no sol e de {br(M['vento100']['Climatologia (média 3 anos)']['R2_ponto'], 2)} para {br(M['vento100']['Gradient Boosting']['R2_ponto'], 2)} no vento. O R² geral é maior, {br(M['ghi']['Gradient Boosting']['R2'], 2)} e {br(M['vento100']['Gradient Boosting']['R2'], 2)}, porque inclui as diferenças entre regiões. Conclusão: o ganho é real, mas a maior parte da previsibilidade vem da sazonalidade. Os hiperparâmetros foram escolhidos com validação cruzada temporal."))
 
 S.append(("12_conclusao", "alt", f"""
 <div style="width:1180px">
@@ -312,13 +318,13 @@ S.append(("12_conclusao", "alt", f"""
     f'<div class="card" style="padding:20px 28px;display:flex;gap:22px;align-items:center"><div style="font-size:40px">{ic}</div><div style="font-size:25px;line-height:1.4;color:#E3EAF5">{t}</div></div>'
     for ic, t in [("☀️", "<b>Sol abundante em todo o país:</b> mini-redes solares viáveis até nas regiões mais nubladas."),
                   ("🌬️", "<b>Sol + vento complementares no sul:</b> Cunene, Cuando Cubango e Huíla são prioridade para usinas híbridas."),
-                  ("🤖", "<b>O ML antecipa o próximo mês</b> melhor que métodos simples, o que ajuda na operação de mini-redes."),
-                  ("🔭", "<b>Próximos passos:</b> cruzar com rede elétrica e população; dados horários; validação em solo.")]) + f"""</div></div>
+                  ("🤖", f"<b>O ML reduz o erro em {br(red_s)}–{br(red_v)}%</b> frente à climatologia: um ganho real, mas modesto; a sazonalidade domina."),
+                  ("🔭", "<b>Próximos passos:</b> cruzar com população e distância à rede (demanda); dados horários; validação com estações em solo.")]) + f"""</div></div>
 <div style="position:absolute;right:120px;top:260px;width:460px;text-align:center">
   <div style="background:#fff;border-radius:26px;padding:24px;box-shadow:0 20px 60px rgba(0,0,0,.35)"><img src="{IMG['qr']}" style="width:100%;display:block"></div>
   <div style="font-size:24px;color:#62D6A9;font-weight:700;margin-top:22px;letter-spacing:1px">EXPLORE O MAPA INTERATIVO</div>
   <div style="font-size:19px;color:#AFC2DA;margin-top:8px">danielquiteque.github.io/<br>angola-potencial-solar-eolico</div>
-</div>""", "Para concluir: o sol é abundante em todo o país; no sul, sol e vento se complementam, e Cunene, Cuando Cubango e Huíla são as prioridades; e o ML ajuda a antecipar o recurso. As limitações são a resolução de meio grau e a turbina genérica, então os números servem para comparar regiões. O QR code leva à página interativa. Vou mostrá-la rapidamente."))
+</div>""", "Para concluir: o sol é abundante em todo o país; no sul, sol e vento se complementam, e Cunene, Cuando Cubango e Huíla são as prioridades, um resultado robusto à escolha de pesos; e o ML traz um ganho modesto, mas real. Limitações: resolução de meio grau, turbina genérica, e vento vindo de reanálise. O projeto mede o recurso, e não a demanda. SE PERGUNTAREM SOBRE DEMANDA OU REDE: é o próximo passo. A ideia é cruzar estes mapas com população (WorldPop) e com a rede de transmissão para priorizar mini-redes onde há gente sem acesso e muito recurso. SE PERGUNTAREM SOBRE SATÉLITE: a radiação vem do satélite CERES; vento e temperatura vêm da reanálise MERRA-2, que assimila observações de satélite num modelo. O QR code leva à página interativa. Vou mostrá-la rapidamente."))
 
 S.append(("13_obrigado", "escuro", f"""
 <img src="{IMG['d_hib']}" style="position:absolute;right:80px;top:120px;height:880px;opacity:.55;filter:blur(1px)">

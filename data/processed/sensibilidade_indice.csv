@@ -1,0 +1,10 @@
+peso_solar,peso_eolico,bonus,spearman_vs_base,top3
+0.3,0.7,0,0.948,"Cuando Cubango, Cunene, Moxico"
+0.3,0.7,10,0.953,"Cunene, Cuando Cubango, Moxico"
+0.3,0.7,20,0.961,"Cunene, Cuando Cubango, Huíla"
+0.5,0.5,0,0.973,"Cuando Cubango, Cunene, Moxico"
+0.5,0.5,10,1.0,"Cunene, Cuando Cubango, Huíla"
+0.5,0.5,20,0.992,"Cunene, Cuando Cubango, Huíla"
+0.7,0.3,0,0.996,"Cunene, Cuando Cubango, Huíla"
+0.7,0.3,10,0.994,"Cunene, Cuando Cubango, Huíla"
+0.7,0.3,20,0.994,"Cunene, Huíla, Cuando Cubango"

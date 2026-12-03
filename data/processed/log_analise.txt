@@ -12,39 +12,54 @@ provincia        0
 ano              0
 mes              0
 dtype: int64
-silhouette: {2: 0.368, 3: 0.385, 4: 0.373, 5: 0.343, 6: 0.323, 7: 0.317, 8: 0.328} -> K = 3
+alfa medido: mediana 0.262 (p10 0.161 – p90 0.297) | rho média 1.050 kg/m³ | FC médio 0.155 -> 0.135 com densidade real
+silhouette: {2: 0.369, 3: 0.384, 4: 0.371, 5: 0.336, 6: 0.332, 7: 0.33, 8: 0.333} -> K = 3
         n    pv_ano  ...    temp                      provincias
 zona                 ...                                        
 1     125  1751.713  ...  23.393  Cuando Cubango, Cunene, Namibe
-2     207  1622.771  ...  22.201          Moxico, Lunda Sul, Bié
-3      83  1436.647  ...  24.685             Uíge, Zaire, Luanda
+2     211  1620.246  ...  22.242  Moxico, Lunda Norte, Lunda Sul
+3      79  1433.968  ...  24.701             Uíge, Zaire, Luanda
 
 [3 rows x 8 columns]
-ghi melhor: {'alvo': 'ghi', 'learning_rate': 0.03, 'max_depth': 8, 'max_iter': 300, 'min_samples_leaf': 40, 'mae_cv': np.float64(0.23963154975041986), 'mae_cv_dp': np.float64(0.015621453208194691)}
-vento100 melhor: {'alvo': 'vento100', 'learning_rate': 0.03, 'max_depth': 4, 'max_iter': 600, 'min_samples_leaf': 40, 'mae_cv': np.float64(0.38956133852569297), 'mae_cv_dp': np.float64(0.04122070947400703)}
-                                         MAE    RMSE      R2     MAPE
-ghi      Ingênuo sazonal (t-12)       0.3440  0.4467  0.5123   6.3993
-         Climatologia (média 3 anos)  0.2752  0.3635  0.6771   5.1060
-         Gradient Boosting            0.2531  0.3366  0.7230   4.7158
-vento100 Ingênuo sazonal (t-12)       0.5208  0.6962  0.6758  10.8209
-         Climatologia (média 3 anos)  0.4184  0.5521  0.7961   8.7941
-         Gradient Boosting            0.3797  0.5039  0.8302   8.0718
-{"n_pontos": 415, "n_meses": 420, "periodo": "1991–2025", "pv_medio": 1624, "pv_max": 1863, "fc_medio": 0.127, "fc_max": 0.234, "ghi_medio": 5.5, "vento_medio": 4.85}
+   peso_solar  peso_eolico  ...  spearman_vs_base                            top3
+0         0.3          0.7  ...             0.948  Cuando Cubango, Cunene, Moxico
+1         0.3          0.7  ...             0.953  Cunene, Cuando Cubango, Moxico
+2         0.3          0.7  ...             0.961   Cunene, Cuando Cubango, Huíla
+3         0.5          0.5  ...             0.973  Cuando Cubango, Cunene, Moxico
+4         0.5          0.5  ...             1.000   Cunene, Cuando Cubango, Huíla
+5         0.5          0.5  ...             0.992   Cunene, Cuando Cubango, Huíla
+6         0.7          0.3  ...             0.996   Cunene, Cuando Cubango, Huíla
+7         0.7          0.3  ...             0.994   Cunene, Cuando Cubango, Huíla
+8         0.7          0.3  ...             0.994   Cunene, Huíla, Cuando Cubango
+
+[9 rows x 5 columns]
+ghi melhor: {'alvo': 'ghi', 'learning_rate': 0.03, 'max_depth': 8, 'max_iter': 300, 'min_samples_leaf': 40, 'mae_cv': np.float64(0.23968681263751995), 'mae_cv_dp': np.float64(0.015028904564631507)}
+vento100 melhor: {'alvo': 'vento100', 'learning_rate': 0.03, 'max_depth': 4, 'max_iter': 600, 'min_samples_leaf': 40, 'mae_cv': np.float64(0.4207570910808312), 'mae_cv_dp': np.float64(0.04557045063171585)}
+                                         MAE    RMSE  ...  R2_ponto  ganho_vs_clim_%
+ghi      Ingênuo sazonal (t-12)       0.3440  0.4467  ...   -0.2311         -25.0141
+         Climatologia (média 3 anos)  0.2752  0.3635  ...    0.2048           0.0000
+         Gradient Boosting            0.2535  0.3359  ...    0.3315           7.8666
+vento100 Ingênuo sazonal (t-12)       0.5638  0.7534  ...    0.2456         -24.4695
+         Climatologia (média 3 anos)  0.4529  0.5972  ...    0.5177           0.0000
+         Gradient Boosting            0.4097  0.5436  ...    0.6130           9.5495
+
+[6 rows x 6 columns]
+{"n_pontos": 415, "n_meses": 420, "periodo": "1991–2025", "pv_medio": 1624, "pv_max": 1863, "fc_medio": 0.135, "fc_max": 0.249, "ghi_medio": 5.5, "vento_medio": 5.25, "pv_min": 1169, "alfa_mediana": 0.262, "rho_medio": 1.05, "elev_media": 1062, "fc_medio_nivel_mar": 0.155}
                   pv_ano  fc_eolico  vento100  indice_hibrido   n
 provincia                                                        
-Cunene          1783.743      0.190     5.773          90.796  25
-Cuando Cubango  1717.048      0.206     5.978          84.489  64
-Huíla           1755.984      0.137     5.076          75.552  25
-Moxico          1649.626      0.170     5.509          70.051  71
-Namibe          1782.990      0.093     4.455          68.730  20
-Bié             1666.935      0.123     4.873          60.550  24
+Cunene          1783.743      0.197     6.210          89.540  25
+Cuando Cubango  1717.048      0.221     6.524          84.800  64
+Huíla           1755.984      0.140     5.441          73.464  25
+Moxico          1649.626      0.185     6.029          70.382  71
+Namibe          1782.990      0.083     4.435          63.955  20
+Bié             1666.935      0.132     5.354          59.950  24
 top híbrido:
        lon   lat       provincia       pv_ano  fc_eolico  indice_hibrido
-256  19.0 -17.5  Cuando Cubango  1759.927114   0.232704            96.3
-275  19.5 -17.5  Cuando Cubango  1761.368931   0.234309            95.9
-202  17.5 -17.0  Cuando Cubango  1768.924073   0.224231            95.9
-182  17.0 -17.0          Cunene  1767.021409   0.220995            95.6
-113  15.5 -17.0          Cunene  1808.815136   0.200551            95.3
-136  16.0 -17.0          Cunene  1776.346319   0.211703            95.1
-159  16.5 -17.0          Cunene  1776.346319   0.211703            95.1
-183  17.0 -16.5          Cunene  1768.422037   0.216105            94.7
+256  19.0 -17.5  Cuando Cubango  1759.927114   0.246481            96.1
+275  19.5 -17.5  Cuando Cubango  1761.368931   0.248871            95.9
+202  17.5 -17.0  Cuando Cubango  1768.924073   0.236847            95.5
+182  17.0 -17.0          Cunene  1767.021409   0.232378            95.0
+113  15.5 -17.0          Cunene  1808.815136   0.211026            94.6
+238  18.5 -17.0  Cuando Cubango  1744.358964   0.245793            94.5
+203  17.5 -16.5  Cuando Cubango  1770.188787   0.230843            94.4
+136  16.0 -17.0          Cunene  1776.346319   0.222315            94.4

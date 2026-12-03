@@ -84,11 +84,12 @@ footer{background:#071631;color:#AFC2DA;padding:28px 6vw;font-size:14px}footer a
 
 <section id="provincias">
   <h2>Ranking das províncias</h2>
-  <p class="lead">Média dos pontos de cada província. O índice híbrido combina sol e vento (0–100) e dá bônus onde os dois recursos se complementam ao longo do ano.</p>
+  <p class="lead">Média dos pontos de cada província. O índice híbrido combina sol e vento (0–100) e dá bônus onde os dois recursos se complementam ao longo do ano. A tabela de sensibilidade, logo abaixo, mostra se o ranking muda quando os pesos mudam.</p>
   <div class="duas">
     <div class="card"><canvas id="gProv" height="330"></canvas></div>
     <div class="card" style="overflow-x:auto"><table id="tProv"></table></div>
   </div>
+  <div class="card" style="margin-top:18px;overflow-x:auto"><h3 style="color:var(--azul);margin-bottom:8px">Análise de sensibilidade do índice (9 combinações de pesos)</h3><table id="tSens"></table></div>
 </section>
 
 <section id="tempo">
@@ -108,7 +109,7 @@ footer{background:#071631;color:#AFC2DA;padding:28px 6vw;font-size:14px}footer a
 
 <section id="ml">
   <h2>Previsão mensal com machine learning</h2>
-  <p class="lead">Modelo global de Gradient Boosting que prevê o mês seguinte em todos os 415 pontos. Hiperparâmetros escolhidos por validação cruzada temporal (janela expansível, 5 dobras de 24 meses); teste final fora da amostra em 2023–2025, comparado com dois baselines.</p>
+  <p class="lead">Modelo global de Gradient Boosting que prevê o mês seguinte em todos os 415 pontos. <b>Leitura honesta:</b> o baseline forte é a climatologia; contra ela, o modelo reduz o erro em ~8% (sol) e ~10% (vento). *O R² por ponto (mediana dos 415 pontos, 36 meses cada) mede só a habilidade temporal; o R² geral é maior porque inclui as diferenças entre regiões. Hiperparâmetros escolhidos por validação cruzada temporal (janela expansível, 5 dobras de 24 meses); teste final fora da amostra em 2023–2025, comparado com dois baselines.</p>
   <div class="duas">
     <div class="card"><h3 style="color:var(--sol);margin-bottom:8px">Irradiação solar (kWh/m²/dia)</h3><table id="tMetGhi"></table></div>
     <div class="card"><h3 style="color:var(--vento);margin-bottom:8px">Vento a 100 m (m/s)</h3><table id="tMetVento"></table></div>
@@ -124,19 +125,19 @@ footer{background:#071631;color:#AFC2DA;padding:28px 6vw;font-size:14px}footer a
   <p class="lead">Pipeline reprodutível em Python (pandas, geopandas, scikit-learn, matplotlib). Código aberto no GitHub.</p>
   <div class="passos">
     <div class="passo"><h3>1 · Dados (ETL)</h3><p>API NASA POWER (comunidade RE): irradiação global e de céu limpo, vento a 10 e 50 m, temperatura a 2 m; mensal, 1991–2025. Grade de 0,5° recortada pelo contorno de Angola (geoBoundaries, 18 províncias).</p></div>
-    <div class="passo" style="border-top-color:var(--sol)"><h3>2 · Atributos</h3><p>Produtividade FV = GHI × PR(T<sub>célula</sub>) × 365. Vento a 100 m pela lei de potência (α = 0,14). Fator de capacidade com distribuição de Rayleigh e curva de turbina genérica (3–12–25 m/s).</p></div>
+    <div class="passo" style="border-top-color:var(--sol)"><h3>2 · Atributos</h3><p>Produtividade FV = GHI × PR(T<sub>célula</sub>) × 365. Vento a 100 m pela lei de potência com α <b>medido em cada ponto</b> (10 m × 50 m; mediana 0,26). Densidade do ar corrigida pela altitude e temperatura (média 1,05 kg/m³). Fator de capacidade com distribuição de Rayleigh e curva de turbina genérica (3–12–25 m/s).</p></div>
     <div class="passo" style="border-top-color:var(--menta)"><h3>3 · EDA</h3><p>Mapas, sazonalidade, tendência por década, índice de claridade e complementaridade (correlação entre os ciclos anuais de sol e vento).</p></div>
     <div class="passo" style="border-top-color:#8C6BB1"><h3>4 · Zonas (não supervisionado)</h3><p>K-means sobre 7 atributos padronizados; k escolhido pelo coeficiente de silhouette.</p></div>
     <div class="passo" style="border-top-color:#B5473A"><h3>5 · Previsão (supervisionado)</h3><p>HistGradientBoosting com defasagens (1, 2, 3, 12, 24, 36 meses), climatologia, sazonalidade e coordenadas. Busca em grade + validação cruzada temporal. Métricas: MAE, RMSE, R², MAPE.</p></div>
     <div class="passo" style="border-top-color:#C9A227"><h3>6 · Entrega</h3><p>Página estática no GitHub Pages, notebook guiado, figuras e dados processados no repositório.</p></div>
   </div>
-  <p class="dica" style="margin-top:16px"><b>Limitações:</b> a resolução da NASA POWER (≈0,5°) não capta efeitos locais de relevo; o fator de capacidade usa densidade do ar ao nível do mar e uma curva genérica, então é um indicador comparativo, e não um estudo de viabilidade de usina.</p>
+  <p class="dica" style="margin-top:16px"><b>Limitações:</b> a resolução da NASA POWER (≈0,5°) não capta efeitos locais de relevo; o fator de capacidade usa uma curva de turbina genérica e médias mensais (Rayleigh), então é um indicador comparativo, e não um estudo de viabilidade de usina. Vento e temperatura vêm de reanálise (MERRA-2), não de medição direta por satélite; a radiação vem de satélite (CERES). O projeto mede o <b>recurso</b>; demanda, população e distância à rede ficam como próximo passo.</p>
 </section>
 
 <section id="ods">
   <h2>Relação com os ODS</h2>
   <div class="ods">
-    <div style="background:#FCC30B;color:#3a2c00"><b>ODS 7 · Energia limpa e acessível</b>Cerca de metade da população angolana ainda não tem acesso à eletricidade; mapear onde sol e vento são mais fortes orienta mini-redes e usinas fora do eixo hidroelétrico do norte.</div>
+    <div style="background:#FCC30B;color:#3a2c00"><b>ODS 7 · Energia limpa e acessível</b>Cerca de 48% da população angolana tem acesso à eletricidade (Banco Mundial, 2022); mapear onde sol e vento são mais fortes orienta mini-redes e usinas fora do eixo hidroelétrico do norte.</div>
     <div style="background:#3F7E44"><b>ODS 13 · Ação contra a mudança do clima</b>Diversificar a matriz reduz a dependência de geradores a diesel e a vulnerabilidade das hidrelétricas a secas.</div>
     <div style="background:#FD6925"><b>ODS 9 · Indústria, inovação e infraestrutura</b>Dados abertos de satélite e código aberto tornam o planejamento energético acessível a gestores e universidades.</div>
   </div>
@@ -152,6 +153,7 @@ footer{background:#071631;color:#AFC2DA;padding:28px 6vw;font-size:14px}footer a
     <li>Justus, C. G., Hargraves, W. R., Mikhail, A., Graber, D. (1978). Methods for estimating wind speed frequency distributions. <i>Journal of Applied Meteorology</i>, 17(3), 350–353.</li>
     <li>Ministério da Energia e Águas de Angola (2015). <i>Atlas e Estratégia Nacional para as Novas Energias Renováveis</i>. Luanda: MINEA.</li>
     <li>Pedregosa, F. et al. (2011). Scikit-learn: Machine Learning in Python. <i>Journal of Machine Learning Research</i>, 12, 2825–2830.</li>
+    <li>World Bank. <i>World Development Indicators</i>: Access to electricity (% of population), Angola (EG.ELC.ACCS.ZS).</li>
     <li>Runfola, D. et al. (2020). geoBoundaries: A global database of political administrative boundaries. <i>PLoS ONE</i>, 15(4), e0231866.</li>
   </ol>
 </section>
@@ -272,10 +274,13 @@ document.getElementById('tZonas').innerHTML = '<tr><th>Zona</th><th>Pontos</th><
 // ---------- métricas
 function tabMet(id, m) {
   const melhor = Object.entries(m).sort((a, b) => a[1].MAE - b[1].MAE)[0][0];
-  document.getElementById(id).innerHTML = '<tr><th>Modelo (teste 2023–2025)</th><th>MAE</th><th>RMSE</th><th>R²</th><th>MAPE</th></tr>' +
-    Object.entries(m).map(([k, v]) => `<tr class="${k === melhor ? 'melhor' : ''}"><td>${k}</td><td>${fmt(v.MAE, 3)}</td><td>${fmt(v.RMSE, 3)}</td><td>${fmt(v.R2, 3)}</td><td>${fmt(v.MAPE, 1)}%</td></tr>`).join('');
+  document.getElementById(id).innerHTML = '<tr><th>Modelo (teste 2023–2025)</th><th>MAE</th><th>RMSE</th><th>R² geral</th><th>R² por ponto*</th><th>Ganho vs. climatologia</th></tr>' +
+    Object.entries(m).map(([k, v]) => `<tr class="${k === melhor ? 'melhor' : ''}"><td>${k}</td><td>${fmt(v.MAE, 3)}</td><td>${fmt(v.RMSE, 3)}</td><td>${fmt(v.R2, 2)}</td><td>${fmt(v.R2_ponto, 2)}</td><td>${v['ganho_vs_clim_%'] > 0 ? '−' : v['ganho_vs_clim_%'] < 0 ? '+' : ''}${fmt(Math.abs(v['ganho_vs_clim_%']), 1)}% erro</td></tr>`).join('');
 }
 tabMet('tMetGhi', D.metricas.ghi); tabMet('tMetVento', D.metricas.vento100);
+document.getElementById('tSens').innerHTML = '<tr><th>Peso solar</th><th>Peso eólico</th><th>Bônus complementaridade</th><th>Spearman vs. base</th><th style="text-align:left">Top 3 províncias</th></tr>' +
+  D.sensibilidade.map(r => `<tr class="${r.peso_solar === 0.5 && r.bonus === 10 ? 'melhor' : ''}"><td>${fmt(r.peso_solar * 100)}%</td><td>${fmt(r.peso_eolico * 100)}%</td><td>${r.bonus}</td><td>${fmt(r.spearman_vs_base, 3)}</td><td style="text-align:left">${r.top3}</td></tr>`).join('') +
+  '<tr><td colspan="5" style="text-align:left;color:#5B6B7D">Cunene e Cuando Cubango aparecem no top 3 em todas as 9 combinações; a correlação de Spearman com o ranking base fica sempre ≥ 0,94. O resultado não depende da escolha dos pesos.</td></tr>';
 document.getElementById('tHiper').innerHTML = '<tr><th>Alvo</th><th>learning_rate</th><th>max_depth</th><th>max_iter</th><th>min_samples_leaf</th><th>MAE na validação cruzada</th></tr>' +
   D.melhores_hiper.map(h => `<tr><td>${h.alvo === 'ghi' ? 'Irradiação' : 'Vento 100 m'}</td><td>${h.learning_rate}</td><td>${h.max_depth}</td><td>${h.max_iter}</td><td>${h.min_samples_leaf}</td><td>${fmt(h.mae_cv, 3)} ± ${fmt(h.mae_cv_dp, 3)}</td></tr>`).join('') +
   '<tr><td colspan="6" style="text-align:left;color:#5B6B7D">Grade testada: learning_rate ∈ {0,03; 0,1} · max_depth ∈ {4; 8} · max_iter ∈ {300; 600} · min_samples_leaf = 40 → 8 combinações × 5 dobras temporais.</td></tr>';

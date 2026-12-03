@@ -37,14 +37,14 @@ Este notebook percorre o projeto **passo a passo**. Cada etapa começa com uma e
 """))
 
 c.append(md("""## Passo 0 · Contexto
-- Angola gera a maior parte da eletricidade em **hidrelétricas no norte** (rio Kwanza), e cerca de **metade da população ainda não tem acesso à rede**.
+- Angola gera a maior parte da eletricidade em **hidrelétricas no norte** (rio Kwanza), e só cerca de **48% da população tem acesso à eletricidade** (Banco Mundial, WDI 2022).
 - O sul e o leste são extensos, pouco servidos pela rede e expostos a secas, que também reduzem a geração hidrelétrica.
 - **Pergunta:** *onde estão os melhores recursos solar e eólico do país, como eles variam ao longo do ano e dá para antecipar o próximo mês?*
 - **ODS:** 7 (energia limpa e acessível), 13 (ação climática) e 9 (inovação e infraestrutura).
 """))
 
 c.append(md("""## Passo 1 · Coleta dos dados (ETL)
-**Fonte:** API **NASA POWER** (*Prediction Of Worldwide Energy Resources*), que combina satélite (CERES/GEWEX para radiação) e reanálise MERRA-2 (vento e temperatura). É gratuita e não exige cadastro.
+**Fonte:** API **NASA POWER** (*Prediction Of Worldwide Energy Resources*), que combina satélite (CERES/GEWEX para radiação) e reanálise MERRA-2 (vento e temperatura). Atenção: a reanálise é um modelo que assimila observações, e não uma medição direta por satélite. É gratuita e não exige cadastro.
 
 **Dado geoespacial:** criamos uma **grade regular de 0,5°** (cerca de 55 km), mantemos só os pontos dentro do contorno de Angola (geoBoundaries) e associamos cada ponto à sua **província** por *spatial join*.
 
@@ -79,7 +79,8 @@ Irradiação e vento sozinhos não dizem quanta energia sai de um painel ou de u
 - Índice de claridade = GHI / GHI de céu limpo, uma medida de nebulosidade.
 
 **Eólico**
-- Vento na altura do rotor (100 m) pela lei de potência: $v_{100} = v_{50}\\,(100/50)^{0{,}14}$.
+- **Cisalhamento medido em cada ponto:** com o vento a 10 m e a 50 m, calculamos $\\alpha = \\ln(v_{50}/v_{10})/\\ln 5$ e extrapolamos $v_{100} = v_{50}\\,(100/50)^{\\alpha}$. Isso evita usar um valor fixo (0,14).
+- **Densidade do ar:** o planalto angolano fica a cerca de 1 000 m, onde o ar é mais leve. Calculamos $\\rho = p(z)/(R\\,T)$ com a altitude do pixel e a temperatura local, e usamos a velocidade equivalente $v\\,(\\rho/1{,}225)^{1/3}$ na curva de potência (norma IEC 61400-12-1).
 - A velocidade varia dentro do mês. Supomos uma **distribuição de Rayleigh** (Weibull com k = 2), que é o padrão quando só se tem a média (Justus et al., 1978).
 - **Fator de capacidade** = $\\int P(v)\\,f(v)\\,dv$, com uma curva de turbina genérica: partida em 3 m/s, potência nominal a 12 m/s, corte em 25 m/s.
 """))
@@ -106,6 +107,8 @@ Também calculamos um **índice híbrido (0–100)**: 50 % solar + 50 % eólico,
 """))
 c.append(code(blocos["ML 1: zonas de recurso (k-means)"].strip()))
 c.append(code("resumo_zonas"))
+c.append(md("### Análise de sensibilidade do índice híbrido\nO ranking das províncias muda se mudarmos os pesos? Testamos 9 combinações (peso solar de 30 %, 50 % e 70 %; bônus de 0, 10 e 20) e comparamos com o ranking base pela correlação de Spearman."))
+c.append(code("sensib"))
 
 c.append(md("""## Passo 6 · Previsão do mês seguinte (ML supervisionado)
 **Objetivo:** prever a irradiação e o vento do **próximo mês** em qualquer ponto. Isso ajuda no despacho de energia e na operação de mini-redes.
@@ -116,7 +119,8 @@ c.append(md("""## Passo 6 · Previsão do mês seguinte (ML supervisionado)
 - **Validação cruzada temporal:** 5 dobras de janela expansível, cada uma validando 24 meses à frente.
 - **Busca em grade de hiperparâmetros:** 8 combinações; vence a de menor MAE médio na validação cruzada.
 - **Baselines para comparação:** *ingênuo sazonal* (mesmo mês do ano anterior) e *climatologia* (média dos 3 anos anteriores).
-- **Métricas:** MAE, RMSE, R² e MAPE.
+- **Métricas:** MAE, RMSE, R² e MAPE, além do **R² dentro de cada ponto** (mediana dos 415 pontos). O R² com todos os pontos juntos fica inflado pelas diferenças entre regiões; o R² por ponto mede só a habilidade temporal.
+- **Baseline honesto:** comparamos principalmente com a climatologia, que é o baseline forte.
 
 > Este passo leva de 3 a 4 minutos, porque são 2 alvos × 8 combinações × 5 dobras de treino.
 """))
@@ -141,10 +145,11 @@ c.append(code("%run ../src/03_pagina_web.py"))
 c.append(md("""## Conclusões
 1. **O sul é o grande polo renovável de Angola.** Cunene, Cuando Cubango, Huíla e Namibe somam a maior produtividade fotovoltaica (cerca de 1 750 a 1 860 kWh/kWp/ano) com os melhores ventos do país.
 2. **O recurso solar é abundante e estável em todo o território**, inclusive onde a rede não chega. Isso favorece mini-redes solares.
-3. **O vento é moderado** (fator de capacidade de até cerca de 23 % com uma turbina genérica) e fica concentrado no sul e no planalto leste. Os candidatos para eólica ou usinas híbridas estão aí.
-4. **A previsão mensal com ML supera os baselines** nos dois recursos, e a variável mais importante é a climatologia recente.
+3. **O vento é moderado** (fator de capacidade médio de 13,5 % e máximo de cerca de 25 % com uma turbina genérica, já corrigido pela densidade do ar) e fica concentrado no sul e no planalto leste. Os candidatos para eólica ou usinas híbridas estão aí.
+4. **O ML tem ganho real, porém modesto:** reduz o erro em cerca de 8 % (sol) e 10 % (vento) frente à climatologia. A variável mais importante é a própria climatologia recente, ou seja, a sazonalidade domina.
+5. **O ranking é robusto:** Cunene e Cuando Cubango ficam no top 3 em todas as combinações de pesos testadas.
 
-**Limitações:** resolução de 0,5°, densidade do ar ao nível do mar e curva de turbina genérica. Os números servem para **comparar regiões**, e não substituem medições locais.
+**Limitações:** resolução de 0,5°, curva de turbina genérica, médias mensais e vento de reanálise. O projeto mede o recurso, não a demanda. Os números servem para **comparar regiões**, e não substituem medições locais.
 
 **Próximos passos:** incluir distância à rede elétrica e densidade populacional para priorizar mini-redes; dados horários; validação com estações em solo.
 """))

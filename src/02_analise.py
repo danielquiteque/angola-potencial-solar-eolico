@@ -44,28 +44,44 @@ df["pr"] = 0.86 * (1 - 0.004 * (df["t_celula"] - 25))         # perdas do sistem
 df["pv_kwh_kwp_dia"] = df["ghi"] * df["pr"]
 df["indice_claridade"] = df["ghi"] / df["ghi_ceu_limpo"]
 
-# Eólico: vento a 100 m (lei de potência, alfa = 0,14) e fator de capacidade com curva genérica
-ALFA = 0.14
-df["vento100"] = df["vento50"] * (100 / 50) ** ALFA
+# Eólico (1): cisalhamento do vento MEDIDO em cada ponto a partir de 10 m e 50 m (lei de potência)
+#   alfa = ln(v50/v10) / ln(50/10)  ->  v100 = v50 · (100/50)^alfa
+grade = pd.read_csv(PROC / "grade_pontos.csv")[["id", "elevacao"]]
+df = df.merge(grade, on="id")
+alfa = df.groupby("id").apply(lambda g: np.log(g["vento50"].mean() / g["vento10"].mean()) / np.log(5), include_groups=False)
+df["alfa"] = df["id"].map(alfa.clip(0.05, 0.45))
+df["vento100"] = df["vento50"] * (100 / 50) ** df["alfa"]
+# Eólico (2): densidade do ar pela altitude (atmosfera padrão ISA) e temperatura local -> rho = p / (R·T)
+df["rho"] = 101325 * (1 - 2.25577e-5 * df["elevacao"]) ** 5.25588 / (287.05 * (df["temp"] + 273.15))
+# Eólico (3): velocidade equivalente ao nível do mar para usar a curva de potência (IEC 61400-12-1)
+df["vento100_eq"] = df["vento100"] * (df["rho"] / 1.225) ** (1 / 3)
 v = np.linspace(0, 30, 601)
 curva = np.where(v < 3, 0, np.where(v < 12, (v**3 - 27) / (12**3 - 27), np.where(v < 25, 1, 0)))
 
 
 def fator_capacidade(media):
     """Distribuição de Rayleigh (Weibull k=2) com a média mensal -> fator de capacidade."""
-    m = np.asarray(media)[:, None]
-    pdf = (np.pi * v / (2 * m**2)) * np.exp(-np.pi * v**2 / (4 * m**2))
-    return np.trapezoid(pdf * curva, v, axis=1)
+    media = np.asarray(media, dtype=float)
+    saida = np.empty(len(media))
+    for i in range(0, len(media), 20000):  # em blocos, para economizar memória
+        m = media[i:i + 20000, None]
+        pdf = (np.pi * v / (2 * m**2)) * np.exp(-np.pi * v**2 / (4 * m**2))
+        saida[i:i + 20000] = np.trapezoid(pdf * curva, v, axis=1)
+    return saida
 
 
-df["fc_eolico"] = fator_capacidade(df["vento100"].clip(lower=0.1).to_numpy())
-df["densidade_potencia"] = 0.5 * 1.225 * (6 / np.pi) * df["vento100"] ** 3   # W/m², E[v³] Rayleigh
+df["fc_eolico"] = fator_capacidade(df["vento100_eq"].clip(lower=0.1).to_numpy())
+df["fc_eolico_nivel_mar"] = fator_capacidade(df["vento100"].clip(lower=0.1).to_numpy())  # só para comparação
+df["densidade_potencia"] = 0.5 * df["rho"] * (6 / np.pi) * df["vento100"] ** 3   # W/m², E[v³] Rayleigh
+print(f"alfa medido: mediana {alfa.median():.3f} (p10 {alfa.quantile(.1):.3f} – p90 {alfa.quantile(.9):.3f}) | "
+      f"rho média {df['rho'].mean():.3f} kg/m³ | FC médio {df['fc_eolico_nivel_mar'].mean():.3f} -> {df['fc_eolico'].mean():.3f} com densidade real")
 
 # ---------------------------------------------------------------- climatologia por ponto
 pts = df.groupby(["id", "lon", "lat", "provincia"], as_index=False).agg(
     ghi=("ghi", "mean"), claridade=("indice_claridade", "mean"), temp=("temp", "mean"),
     pv_dia=("pv_kwh_kwp_dia", "mean"), vento50=("vento50", "mean"), vento100=("vento100", "mean"),
-    fc_eolico=("fc_eolico", "mean"), densidade=("densidade_potencia", "mean"))
+    fc_eolico=("fc_eolico", "mean"), densidade=("densidade_potencia", "mean"),
+    alfa=("alfa", "first"), rho=("rho", "mean"), elevacao=("elevacao", "first"))
 pts["pv_ano"] = pts["pv_dia"] * 365
 clim = df.groupby(["id", "mes"])[["ghi", "vento100"]].mean().unstack("mes")
 pts["amp_ghi"] = (clim["ghi"].max(axis=1) - clim["ghi"].min(axis=1)).values / pts["ghi"].values
@@ -101,6 +117,23 @@ pts["indice_solar"] = (100 * norm(pts["pv_ano"])).round(1)
 pts["indice_eolico"] = (100 * norm(pts["fc_eolico"])).round(1)
 pts["indice_hibrido"] = (0.5 * pts["indice_solar"] + 0.5 * pts["indice_eolico"]
                          + 10 * (-pts["complementaridade"]).clip(lower=0)).round(1)
+
+# análise de sensibilidade do índice: o ranking das províncias muda se os pesos mudarem?
+def ranking(w_sol, bonus):
+    ind = w_sol * pts["indice_solar"] + (1 - w_sol) * pts["indice_eolico"] + bonus * (-pts["complementaridade"]).clip(lower=0)
+    return ind.groupby(pts["provincia"]).mean().sort_values(ascending=False)
+
+
+base = ranking(0.5, 10)
+sensib = []
+for w_sol, bonus in product([0.3, 0.5, 0.7], [0, 10, 20]):
+    r = ranking(w_sol, bonus)
+    sensib.append({"peso_solar": w_sol, "peso_eolico": round(1 - w_sol, 1), "bonus": bonus,
+                   "spearman_vs_base": round(r.rank().corr(base.rank().reindex(r.index), method="spearman"), 3),
+                   "top3": ", ".join(r.index[:3])})
+sensib = pd.DataFrame(sensib)
+sensib.to_csv(PROC / "sensibilidade_indice.csv", index=False)
+print(sensib)
 
 # ---------------------------------------------------------------- ML 2: previsão mensal (1 mês à frente)
 def prepara(alvo):
@@ -156,6 +189,14 @@ for alvo, nome in [("ghi", "Irradiação solar (kWh/m²/dia)"), ("vento100", "Ve
                         "Gradient Boosting": met(teste[alvo], p)}
     teste = teste.assign(prev=p)
     previsoes[alvo] = teste
+    # R² DENTRO de cada ponto (36 meses de teste por ponto): mede a habilidade temporal sem o efeito
+    # das diferenças entre regiões, que inflam o R² calculado com todos os pontos juntos.
+    for nome_m, col in [("Ingênuo sazonal (t-12)", "lag12"), ("Climatologia (média 3 anos)", "clim3"), ("Gradient Boosting", "prev")]:
+        r2p = teste.groupby("id").apply(lambda g: r2_score(g[alvo], g[col]), include_groups=False)
+        resultados[alvo][nome_m]["R2_ponto"] = float(r2p.median())
+    for nome_m in resultados[alvo]:
+        resultados[alvo][nome_m]["ganho_vs_clim_%"] = (1 - resultados[alvo][nome_m]["MAE"]
+                                                       / resultados[alvo]["Climatologia (média 3 anos)"]["MAE"]) * 100
     # importância por permutação (amostra)
     from sklearn.inspection import permutation_importance
     amostra = teste.sample(min(8000, len(teste)), random_state=SEED)
@@ -242,7 +283,7 @@ pontos_web = []
 for r in pts.itertuples():
     pontos_web.append({"id": int(r.id), "lon": r.lon, "lat": r.lat, "provincia": r.provincia, "zona": int(r.zona),
                        "ghi": round(r.ghi, 2), "pv_ano": round(r.pv_ano), "vento100": round(r.vento100, 2),
-                       "fc_eolico": round(r.fc_eolico, 3), "densidade": round(r.densidade), "temp": round(r.temp, 1),
+                       "fc_eolico": round(r.fc_eolico, 3), "densidade": round(r.densidade), "temp": round(r.temp, 1), "elevacao": int(r.elevacao), "alfa": round(r.alfa, 3), "rho": round(r.rho, 3),
                        "complementaridade": round(r.complementaridade, 2), "tend_ghi": round(r.tend_ghi, 3),
                        "tend_vento": round(r.tend_vento, 3), "indice_solar": r.indice_solar,
                        "indice_eolico": r.indice_eolico, "indice_hibrido": r.indice_hibrido,
@@ -262,7 +303,11 @@ painel = {
     "resumo": {"n_pontos": len(pts), "n_meses": int(df["data"].nunique()), "periodo": "1991–2025",
                "pv_medio": round(pts["pv_ano"].mean()), "pv_max": round(pts["pv_ano"].max()),
                "fc_medio": round(pts["fc_eolico"].mean(), 3), "fc_max": round(pts["fc_eolico"].max(), 3),
-               "ghi_medio": round(pts["ghi"].mean(), 2), "vento_medio": round(pts["vento100"].mean(), 2)},
+               "ghi_medio": round(pts["ghi"].mean(), 2), "vento_medio": round(pts["vento100"].mean(), 2),
+               "pv_min": round(pts["pv_ano"].min()), "alfa_mediana": round(float(alfa.median()), 3),
+               "rho_medio": round(pts["rho"].mean(), 3), "elev_media": round(pts["elevacao"].mean()),
+               "fc_medio_nivel_mar": round(float(df.groupby("id")["fc_eolico_nivel_mar"].mean().mean()), 3)},
+    "sensibilidade": sensib.to_dict(orient="records"),
 }
 (WEB / "painel.json").write_text(json.dumps(painel, ensure_ascii=False), encoding="utf-8")
 prov.to_file(WEB / "provincias.geojson", driver="GeoJSON")

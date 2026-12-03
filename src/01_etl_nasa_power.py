@@ -46,12 +46,14 @@ def baixa(row):
         try:
             r = requests.get(URL, params=q, timeout=90)
             r.raise_for_status()
-            p = r.json()["properties"]["parameter"]
+            js = r.json()
+            p = js["properties"]["parameter"]
             df = pd.DataFrame(p)
             df.index.name = "yyyymm"
             df = df.reset_index()
             df = df[df["yyyymm"].str[-2:] != "13"]  # remove o "mês 13" (média anual)
             df.insert(0, "id", row.id)
+            df["elevacao"] = js["geometry"]["coordinates"][2]  # altitude do pixel (m), usada na densidade do ar
             return df
         except Exception as e:  # noqa: BLE001
             time.sleep(2 + 3 * tentativa)
@@ -75,6 +77,9 @@ dados["data"] = pd.to_datetime(dados["yyyymm"], format="%Y%m")
 dados = dados.drop(columns="yyyymm").replace(-999, np.nan)
 dados = dados.rename(columns={"ALLSKY_SFC_SW_DWN": "ghi", "CLRSKY_SFC_SW_DWN": "ghi_ceu_limpo", "WS10M": "vento10", "WS50M": "vento50", "T2M": "temp"})
 dados = dados.merge(grade[["id", "lon", "lat", "provincia"]], on="id")
+elev = dados.groupby("id")["elevacao"].first()
+dados = dados.drop(columns="elevacao")
+grade.assign(elevacao=grade["id"].map(elev).round(0))[["id", "lon", "lat", "provincia", "elevacao"]].to_csv(PROC / "grade_pontos.csv", index=False)
 dados.to_csv(PROC / "power_mensal.csv", index=False)
 print(dados.shape, dados["data"].min(), dados["data"].max())
 print(dados.isna().mean().round(4))
