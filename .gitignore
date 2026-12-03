@@ -1,0 +1,10 @@
+__pycache__/
+.ipynb_checkpoints/
+.venv/
+*.pyc
+apresentacao/roteiro*
+apresentacao/~$*
+proposta/proposta.html
+proposta/*.pdf
+proposta/proposta.md
+apresentacao/_build/

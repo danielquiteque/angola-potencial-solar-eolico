@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sol e vento em Angola · Potencial renovável com dados NASA POWER</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+:root{--azul:#12305A;--azul2:#1C4676;--sol:#E8833A;--vento:#1C6FB8;--menta:#2A9D74;--fundo:#F3F6FA;--card:#fff;--txt:#1C2B3A;--sub:#5B6B7D;--borda:#DCE3EC}
+*{box-sizing:border-box}body{margin:0;font-family:Inter,"Segoe UI",Arial,sans-serif;color:var(--txt);background:var(--fundo)}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;margin:0}
+a{color:var(--vento)}
+header{background:linear-gradient(160deg,#071631 0%,#12305A 55%,#1C4676 100%);color:#F4F7FB;padding:48px 6vw 40px}
+header .tag{display:inline-block;font-size:13px;letter-spacing:1.5px;text-transform:uppercase;color:#62D6A9;font-weight:700;margin-bottom:12px}
+header h1{font-size:clamp(30px,4.2vw,52px);line-height:1.08;max-width:1000px}
+header h1 span{color:#FFAD6B}
+header p{max-width:860px;color:#C9D6E8;font-size:18px;line-height:1.55;margin:16px 0 0}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin-top:30px;max-width:1200px}
+.kpi{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:14px 16px}
+.kpi b{display:block;font-family:"Space Grotesk";font-size:30px;color:#fff}.kpi small{color:#AFC2DA;font-size:13px}
+nav{position:sticky;top:0;z-index:1000;background:#fff;border-bottom:1px solid var(--borda);display:flex;gap:4px;padding:0 6vw;overflow-x:auto}
+nav a{padding:14px 12px;text-decoration:none;color:var(--sub);font-weight:600;font-size:14px;white-space:nowrap}nav a:hover{color:var(--azul)}
+section{padding:40px 6vw;max-width:1500px;margin:0 auto}
+section>h2{font-size:30px;color:var(--azul);margin-bottom:6px}section>p.lead{color:var(--sub);font-size:17px;margin:0 0 22px;max-width:900px;line-height:1.5}
+.card{background:var(--card);border:1px solid var(--borda);border-radius:16px;padding:20px;box-shadow:0 2px 10px rgba(20,40,80,.05)}
+.mapa-wrap{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(320px,1fr);gap:18px}
+#mapa{height:640px;border-radius:14px}
+.controles{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.controles button{border:1px solid var(--borda);background:#fff;border-radius:999px;padding:8px 14px;font:600 13px Inter;color:var(--sub);cursor:pointer}
+.controles button.ativo{background:var(--azul);color:#fff;border-color:var(--azul)}
+.legenda{background:#fff;padding:10px 12px;border-radius:10px;box-shadow:0 1px 6px rgba(0,0,0,.2);font-size:12px;line-height:1.4}
+.legenda .barra{height:10px;width:180px;border-radius:5px;margin:6px 0 2px}.legenda .esc{display:flex;justify-content:space-between}
+.legenda i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+#info h3{font-size:22px;color:var(--azul)}#info .sub{color:var(--sub);font-size:14px;margin:4px 0 14px}
+.grade-info{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.grade-info div{background:var(--fundo);border-radius:10px;padding:10px 12px}.grade-info b{display:block;font-size:20px;font-family:"Space Grotesk"}
+.grade-info small{color:var(--sub);font-size:12px}
+.dica{color:var(--sub);font-size:14px;border:1px dashed var(--borda);border-radius:10px;padding:14px}
+.duas{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:8px 10px;text-align:right;border-bottom:1px solid var(--borda)}
+th:first-child,td:first-child{text-align:left}th{color:var(--sub);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.5px}
+tr.melhor td{background:#E9F6F0;font-weight:700}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:18px}.figs img{width:100%;border-radius:10px;border:1px solid var(--borda);background:#fff}
+.passos{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}
+.passo{background:#fff;border:1px solid var(--borda);border-radius:14px;padding:16px;border-top:4px solid var(--vento)}
+.passo h3{font-size:17px;color:var(--azul);margin-bottom:6px}.passo p{margin:0;color:var(--sub);font-size:14px;line-height:1.5}
+.ods{display:flex;gap:14px;flex-wrap:wrap}.ods div{flex:1;min-width:240px;border-radius:14px;padding:18px;color:#fff}
+.ods b{font-family:"Space Grotesk";font-size:22px;display:block;margin-bottom:6px}
+ol.refs li{margin-bottom:8px;line-height:1.5;color:#33465A}
+footer{background:#071631;color:#AFC2DA;padding:28px 6vw;font-size:14px}footer a{color:#62D6A9}
+@media(max-width:900px){.mapa-wrap,.duas{grid-template-columns:1fr}#mapa{height:480px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="tag">Future Tech Leaders Brasil · Space Tech Bootcamp 2026 · Projeto final</div>
+  <h1>Onde o <span>sol</span> e o <span>vento</span> podem eletrificar Angola?</h1>
+  <p>Mapeamento do potencial solar fotovoltaico e eólico de Angola com 35 anos de dados de satélite e reanálise da NASA POWER, zonas de recurso por k-means e previsão mensal com machine learning.</p>
+  <div class="kpis" id="kpis"></div>
+</header>
+<nav>
+  <a href="#mapa-sec">Mapa interativo</a><a href="#provincias">Províncias</a><a href="#tempo">Série temporal</a>
+  <a href="#zonas">Zonas (k-means)</a><a href="#ml">Previsão (ML)</a><a href="#metodo">Metodologia</a><a href="#ods">ODS</a><a href="#refs">Referências</a>
+</nav>
+
+<section id="mapa-sec">
+  <h2>Mapa interativo</h2>
+  <p class="lead">Cada quadrado é um ponto da grade de 0,5° (≈55 km) com médias de 1991–2025. Escolha a camada e clique num quadrado para ver o ciclo anual de sol e vento naquele local.</p>
+  <div class="mapa-wrap">
+    <div class="card">
+      <div class="controles" id="controles"></div>
+      <div id="mapa"></div>
+    </div>
+    <div class="card" id="info">
+      <h3>Clique num ponto do mapa</h3>
+      <p class="dica">O painel mostra a produtividade solar estimada, o fator de capacidade eólico, a zona de recurso e a sazonalidade mês a mês do local escolhido.</p>
+    </div>
+  </div>
+</section>
+
+<section id="provincias">
+  <h2>Ranking das províncias</h2>
+  <p class="lead">Média dos pontos de cada província. O índice híbrido combina sol e vento (0–100) e dá bônus onde os dois recursos se complementam ao longo do ano.</p>
+  <div class="duas">
+    <div class="card"><canvas id="gProv" height="330"></canvas></div>
+    <div class="card" style="overflow-x:auto"><table id="tProv"></table></div>
+  </div>
+</section>
+
+<section id="tempo">
+  <h2>Série temporal nacional</h2>
+  <p class="lead">Médias anuais sobre todos os pontos da grade. A irradiação é estável de ano para ano, o que é ótimo para planejar usinas solares; o vento varia mais.</p>
+  <div class="card"><canvas id="gAnual" height="110"></canvas></div>
+</section>
+
+<section id="zonas">
+  <h2>Zonas de recurso (k-means)</h2>
+  <p class="lead" id="zonasLead"></p>
+  <div class="duas">
+    <div class="card" style="overflow-x:auto"><table id="tZonas"></table></div>
+    <div class="card"><img src="figures/sazonalidade_zonas.png" style="width:100%" alt="Sazonalidade por zona"></div>
+  </div>
+</section>
+
+<section id="ml">
+  <h2>Previsão mensal com machine learning</h2>
+  <p class="lead">Modelo global de Gradient Boosting que prevê o mês seguinte em todos os 415 pontos. Hiperparâmetros escolhidos por validação cruzada temporal (janela expansível, 5 dobras de 24 meses); teste final fora da amostra em 2023–2025, comparado com dois baselines.</p>
+  <div class="duas">
+    <div class="card"><h3 style="color:var(--sol);margin-bottom:8px">Irradiação solar (kWh/m²/dia)</h3><table id="tMetGhi"></table></div>
+    <div class="card"><h3 style="color:var(--vento);margin-bottom:8px">Vento a 100 m (m/s)</h3><table id="tMetVento"></table></div>
+  </div>
+  <div class="card" style="margin-top:18px;overflow-x:auto"><h3 style="color:var(--azul);margin-bottom:8px">Hiperparâmetros escolhidos</h3><table id="tHiper"></table></div>
+  <div class="figs" style="margin-top:18px">
+    <img src="figures/previsao_importancia.png" alt="Previsão e importância">
+  </div>
+</section>
+
+<section id="metodo">
+  <h2>Metodologia</h2>
+  <p class="lead">Pipeline reprodutível em Python (pandas, geopandas, scikit-learn, matplotlib). Código aberto no GitHub.</p>
+  <div class="passos">
+    <div class="passo"><h3>1 · Dados (ETL)</h3><p>API NASA POWER (comunidade RE): irradiação global e de céu limpo, vento a 10 e 50 m, temperatura a 2 m; mensal, 1991–2025. Grade de 0,5° recortada pelo contorno de Angola (geoBoundaries, 18 províncias).</p></div>
+    <div class="passo" style="border-top-color:var(--sol)"><h3>2 · Atributos</h3><p>Produtividade FV = GHI × PR(T<sub>célula</sub>) × 365. Vento a 100 m pela lei de potência (α = 0,14). Fator de capacidade com distribuição de Rayleigh e curva de turbina genérica (3–12–25 m/s).</p></div>
+    <div class="passo" style="border-top-color:var(--menta)"><h3>3 · EDA</h3><p>Mapas, sazonalidade, tendência por década, índice de claridade e complementaridade (correlação entre os ciclos anuais de sol e vento).</p></div>
+    <div class="passo" style="border-top-color:#8C6BB1"><h3>4 · Zonas (não supervisionado)</h3><p>K-means sobre 7 atributos padronizados; k escolhido pelo coeficiente de silhouette.</p></div>
+    <div class="passo" style="border-top-color:#B5473A"><h3>5 · Previsão (supervisionado)</h3><p>HistGradientBoosting com defasagens (1, 2, 3, 12, 24, 36 meses), climatologia, sazonalidade e coordenadas. Busca em grade + validação cruzada temporal. Métricas: MAE, RMSE, R², MAPE.</p></div>
+    <div class="passo" style="border-top-color:#C9A227"><h3>6 · Entrega</h3><p>Página estática no GitHub Pages, notebook guiado, figuras e dados processados no repositório.</p></div>
+  </div>
+  <p class="dica" style="margin-top:16px"><b>Limitações:</b> a resolução da NASA POWER (≈0,5°) não capta efeitos locais de relevo; o fator de capacidade usa densidade do ar ao nível do mar e uma curva genérica, então é um indicador comparativo, e não um estudo de viabilidade de usina.</p>
+</section>
+
+<section id="ods">
+  <h2>Relação com os ODS</h2>
+  <div class="ods">
+    <div style="background:#FCC30B;color:#3a2c00"><b>ODS 7 · Energia limpa e acessível</b>Cerca de metade da população angolana ainda não tem acesso à eletricidade; mapear onde sol e vento são mais fortes orienta mini-redes e usinas fora do eixo hidroelétrico do norte.</div>
+    <div style="background:#3F7E44"><b>ODS 13 · Ação contra a mudança do clima</b>Diversificar a matriz reduz a dependência de geradores a diesel e a vulnerabilidade das hidrelétricas a secas.</div>
+    <div style="background:#FD6925"><b>ODS 9 · Indústria, inovação e infraestrutura</b>Dados abertos de satélite e código aberto tornam o planejamento energético acessível a gestores e universidades.</div>
+  </div>
+</section>
+
+<section id="refs">
+  <h2>Referências</h2>
+  <ol class="refs">
+    <li>NASA Langley Research Center. <i>POWER – Prediction Of Worldwide Energy Resources</i>, Data Access Viewer e API v2. https://power.larc.nasa.gov</li>
+    <li>Gelaro, R. et al. (2017). The Modern-Era Retrospective Analysis for Research and Applications, Version 2 (MERRA-2). <i>Journal of Climate</i>, 30(14), 5419–5454.</li>
+    <li>Sparks, A. H. (2018). nasapower: A NASA POWER Global Meteorology, Surface Solar Energy and Climatology Data Client for R. <i>Journal of Open Source Software</i>, 3(30), 1035.</li>
+    <li>Jurasz, J., Canales, F. A., Kies, A., Guezgouz, M., Beluco, A. (2020). A review on the complementarity of renewable energy sources: concept, metrics, application and future research directions. <i>Solar Energy</i>, 195, 703–724.</li>
+    <li>Justus, C. G., Hargraves, W. R., Mikhail, A., Graber, D. (1978). Methods for estimating wind speed frequency distributions. <i>Journal of Applied Meteorology</i>, 17(3), 350–353.</li>
+    <li>Ministério da Energia e Águas de Angola (2015). <i>Atlas e Estratégia Nacional para as Novas Energias Renováveis</i>. Luanda: MINEA.</li>
+    <li>Pedregosa, F. et al. (2011). Scikit-learn: Machine Learning in Python. <i>Journal of Machine Learning Research</i>, 12, 2825–2830.</li>
+    <li>Runfola, D. et al. (2020). geoBoundaries: A global database of political administrative boundaries. <i>PLoS ONE</i>, 15(4), e0231866.</li>
+  </ol>
+</section>
+
+<footer>
+  <b style="color:#fff">Daniel Quiteque</b> · Future Tech Leaders Brasil – Space Tech Bootcamp 2026 (PNUD) ·
+  Código: <a href="https://github.com/danielquiteque/angola-potencial-solar-eolico">github.com/danielquiteque/angola-potencial-solar-eolico</a> ·
+  Dados: NASA POWER (domínio público) e geoBoundaries (CC BY 4.0 / domínio público).
+</footer>
+
+<script>
+const D = __PAINEL__;
+const PROV = __PROVINCIAS__;
+const R = D.resumo;
+const fmt = (x, d = 0) => Number(x).toLocaleString('pt-BR', {minimumFractionDigits: d, maximumFractionDigits: d});
+
+document.getElementById('kpis').innerHTML = [
+  [fmt(R.pv_medio), 'kWh/kWp/ano · produtividade FV média'],
+  [fmt(R.pv_max), 'kWh/kWp/ano · melhor ponto'],
+  [fmt(R.ghi_medio, 2), 'kWh/m²/dia · irradiação média'],
+  [fmt(R.vento_medio, 2), 'm/s · vento médio a 100 m'],
+  [fmt(R.fc_max * 100, 1) + '%', 'fator de capacidade eólico máximo'],
+  [fmt(R.n_pontos), 'pontos × ' + R.n_meses + ' meses'],
+].map(([v, t]) => `<div class="kpi"><b>${v}</b><small>${t}</small></div>`).join('');
+
+// ---------- mapa
+const CAMADAS = {
+  pv_ano: {nome: 'Produtividade FV', un: 'kWh/kWp/ano', cores: ['#FFF3C4', '#FDC66B', '#F28C38', '#D2492A', '#8E1B1B'], d: 0},
+  ghi: {nome: 'Irradiação', un: 'kWh/m²/dia', cores: ['#FFF3C4', '#FDC66B', '#F28C38', '#D2492A', '#8E1B1B'], d: 2},
+  vento100: {nome: 'Vento 100 m', un: 'm/s', cores: ['#EAF4FB', '#A9D3EE', '#5AA9E6', '#1C6FB8', '#0B3A6E'], d: 2},
+  fc_eolico: {nome: 'Fator de capacidade eólico', un: '', cores: ['#EAF4FB', '#A9D3EE', '#5AA9E6', '#1C6FB8', '#0B3A6E'], d: 3},
+  complementaridade: {nome: 'Complementaridade', un: 'r (negativo = complementar)', cores: ['#2166AC', '#92C5DE', '#F7F7F7', '#F4A582', '#B2182B'], d: 2, fixo: [-1, 1]},
+  indice_hibrido: {nome: 'Índice híbrido', un: '0–100', cores: ['#440154', '#3B528B', '#21918C', '#5EC962', '#FDE725'], d: 1},
+  zona: {nome: 'Zonas (k-means)', un: '', cat: true},
+};
+const CORES_ZONA = ['#E8833A', '#2A9D74', '#1C4676', '#B5473A', '#8C6BB1', '#C9A227', '#5AA9E6', '#7A7A7A'];
+const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+function escala(cores, t) {
+  t = Math.max(0, Math.min(1, t)); const n = cores.length - 1, i = Math.min(Math.floor(t * n), n - 1), f = t * n - i;
+  const a = hex(cores[i]), b = hex(cores[i + 1]);
+  return 'rgb(' + a.map((x, k) => Math.round(x + (b[k] - x) * f)).join(',') + ')';
+}
+const mapa = L.map('mapa', {zoomSnap: 0.25}).setView([-12.3, 17.6], 5.5);
+L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', {attribution: 'Base © Esri, HERE, Garmin, © OpenStreetMap', maxZoom: 12}).addTo(mapa);
+const contorno = L.geoJSON(PROV, {style: {color: '#33465A', weight: 1, fill: false}, interactive: false}).addTo(mapa);
+mapa.fitBounds(contorno.getBounds(), {padding: [10, 10]});
+const grupo = L.layerGroup().addTo(mapa);
+let legenda = L.control({position: 'bottomleft'}), camadaAtual = 'pv_ano', selecionado = null;
+legenda.onAdd = () => L.DomUtil.create('div', 'legenda');
+legenda.addTo(mapa);
+
+function desenha(chave) {
+  camadaAtual = chave; grupo.clearLayers();
+  const c = CAMADAS[chave], vals = D.pontos.map(p => p[chave]);
+  const [mn, mx] = c.fixo || [Math.min(...vals), Math.max(...vals)];
+  D.pontos.forEach(p => {
+    const cor = c.cat ? CORES_ZONA[p.zona - 1] : escala(c.cores, (p[chave] - mn) / (mx - mn));
+    const r = L.rectangle([[p.lat - .25, p.lon - .25], [p.lat + .25, p.lon + .25]],
+      {color: cor, weight: 0, fillColor: cor, fillOpacity: .82});
+    r.bindTooltip(`${p.provincia} · ${c.nome}: <b>${c.cat ? 'Zona ' + p.zona : fmt(p[chave], c.d)}</b>`);
+    r.on('click', () => mostra(p));
+    grupo.addLayer(r);
+  });
+  const el = legenda.getContainer();
+  if (c.cat) el.innerHTML = `<b>${c.nome}</b><br>` + D.zonas.map(z => `<div><i style="background:${CORES_ZONA[z.zona - 1]}"></i>Zona ${z.zona} · ${fmt(z.pv_ano)} kWh/kWp · FC ${fmt(z.fc_eolico * 100, 1)}%</div>`).join('');
+  else el.innerHTML = `<b>${c.nome}</b>${c.un ? ' (' + c.un + ')' : ''}<div class="barra" style="background:linear-gradient(90deg,${c.cores.join(',')})"></div><div class="esc"><span>${fmt(mn, c.d)}</span><span>${fmt(mx, c.d)}</span></div>`;
+  document.querySelectorAll('#controles button').forEach(b => b.classList.toggle('ativo', b.dataset.k === chave));
+}
+document.getElementById('controles').innerHTML = Object.entries(CAMADAS).map(([k, c]) => `<button data-k="${k}">${c.nome}</button>`).join('');
+document.querySelectorAll('#controles button').forEach(b => b.onclick = () => desenha(b.dataset.k));
+desenha('pv_ano');
+
+let gPonto = null;
+const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+function mostra(p) {
+  const comp = p.complementaridade < -0.3 ? 'forte complementaridade' : p.complementaridade < 0 ? 'complementaridade fraca' : 'sol e vento em fase';
+  document.getElementById('info').innerHTML = `
+    <h3>${p.provincia}</h3><div class="sub">${fmt(Math.abs(p.lat), 1)}° S · ${fmt(p.lon, 1)}° E · Zona ${p.zona} · ${comp}</div>
+    <div class="grade-info">
+      <div><small>Produtividade FV</small><b style="color:var(--sol)">${fmt(p.pv_ano)}</b><small>kWh/kWp/ano</small></div>
+      <div><small>Fator de capacidade eólico</small><b style="color:var(--vento)">${fmt(p.fc_eolico * 100, 1)}%</b><small>turbina genérica a 100 m</small></div>
+      <div><small>Irradiação média</small><b>${fmt(p.ghi, 2)}</b><small>kWh/m²/dia</small></div>
+      <div><small>Vento médio a 100 m</small><b>${fmt(p.vento100, 2)}</b><small>m/s</small></div>
+      <div><small>Índice híbrido</small><b>${fmt(p.indice_hibrido, 1)}</b><small>0–100</small></div>
+      <div><small>Tendência por década</small><b style="font-size:15px">${p.tend_ghi >= 0 ? '+' : ''}${fmt(p.tend_ghi, 3)} kWh · ${p.tend_vento >= 0 ? '+' : ''}${fmt(p.tend_vento, 3)} m/s</b><small>sol · vento</small></div>
+    </div>
+    <canvas id="gPonto" height="210"></canvas>`;
+  if (gPonto) gPonto.destroy();
+  gPonto = new Chart(document.getElementById('gPonto'), {
+    data: {labels: MESES, datasets: [
+      {type: 'line', label: 'Irradiação (kWh/m²/dia)', data: p.clim_ghi, borderColor: '#E8833A', backgroundColor: '#E8833A', yAxisID: 'y', tension: .3},
+      {type: 'bar', label: 'Vento 100 m (m/s)', data: p.clim_vento, backgroundColor: 'rgba(28,111,184,.35)', yAxisID: 'y1'}]},
+    options: {plugins: {title: {display: true, text: 'Ciclo anual médio (1991–2025)'}},
+      scales: {y: {position: 'left', title: {display: true, text: 'kWh/m²/dia'}}, y1: {position: 'right', grid: {display: false}, title: {display: true, text: 'm/s'}}}}
+  });
+}
+
+// ---------- províncias
+const P = D.provincias;
+new Chart(document.getElementById('gProv'), {type: 'bar',
+  data: {labels: P.map(p => p.provincia), datasets: [{label: 'Índice híbrido médio', data: P.map(p => p.indice_hibrido), backgroundColor: P.map((p, i) => i < 3 ? '#2A9D74' : '#9FB4CC')}]},
+  options: {indexAxis: 'y', plugins: {legend: {display: false}}, scales: {x: {title: {display: true, text: 'índice híbrido (0–100)'}}}}});
+document.getElementById('tProv').innerHTML = '<tr><th>Província</th><th>FV (kWh/kWp/ano)</th><th>Vento 100 m</th><th>FC eólico</th><th>Índice</th></tr>' +
+  P.map((p, i) => `<tr class="${i < 3 ? 'melhor' : ''}"><td>${p.provincia}</td><td>${fmt(p.pv_ano)}</td><td>${fmt(p.vento100, 2)}</td><td>${fmt(p.fc_eolico * 100, 1)}%</td><td>${fmt(p.indice_hibrido, 1)}</td></tr>`).join('');
+
+// ---------- série anual
+new Chart(document.getElementById('gAnual'), {
+  data: {labels: D.anual.ano, datasets: [
+    {type: 'line', label: 'Irradiação (kWh/m²/dia)', data: D.anual.ghi, borderColor: '#E8833A', backgroundColor: '#E8833A', yAxisID: 'y', tension: .25},
+    {type: 'line', label: 'Vento 100 m (m/s)', data: D.anual.vento100, borderColor: '#1C6FB8', backgroundColor: '#1C6FB8', yAxisID: 'y1', tension: .25}]},
+  options: {scales: {y: {title: {display: true, text: 'kWh/m²/dia'}}, y1: {position: 'right', grid: {display: false}, title: {display: true, text: 'm/s'}}}}});
+
+// ---------- zonas
+document.getElementById('zonasLead').textContent = `O k-means separou ${D.k} zonas (k escolhido pelo maior coeficiente de silhouette entre 3 e 8). As zonas são ordenadas pela produtividade solar.`;
+document.getElementById('tZonas').innerHTML = '<tr><th>Zona</th><th>Pontos</th><th>FV</th><th>FC eólico</th><th>Complem.</th><th>Províncias principais</th></tr>' +
+  D.zonas.map(z => `<tr><td><i style="display:inline-block;width:12px;height:12px;border-radius:3px;background:${CORES_ZONA[z.zona - 1]};margin-right:6px"></i>Zona ${z.zona}</td><td>${z.n}</td><td>${fmt(z.pv_ano)}</td><td>${fmt(z.fc_eolico * 100, 1)}%</td><td>${fmt(z.complementaridade, 2)}</td><td style="text-align:left">${z.provincias}</td></tr>`).join('');
+
+// ---------- métricas
+function tabMet(id, m) {
+  const melhor = Object.entries(m).sort((a, b) => a[1].MAE - b[1].MAE)[0][0];
+  document.getElementById(id).innerHTML = '<tr><th>Modelo (teste 2023–2025)</th><th>MAE</th><th>RMSE</th><th>R²</th><th>MAPE</th></tr>' +
+    Object.entries(m).map(([k, v]) => `<tr class="${k === melhor ? 'melhor' : ''}"><td>${k}</td><td>${fmt(v.MAE, 3)}</td><td>${fmt(v.RMSE, 3)}</td><td>${fmt(v.R2, 3)}</td><td>${fmt(v.MAPE, 1)}%</td></tr>`).join('');
+}
+tabMet('tMetGhi', D.metricas.ghi); tabMet('tMetVento', D.metricas.vento100);
+document.getElementById('tHiper').innerHTML = '<tr><th>Alvo</th><th>learning_rate</th><th>max_depth</th><th>max_iter</th><th>min_samples_leaf</th><th>MAE na validação cruzada</th></tr>' +
+  D.melhores_hiper.map(h => `<tr><td>${h.alvo === 'ghi' ? 'Irradiação' : 'Vento 100 m'}</td><td>${h.learning_rate}</td><td>${h.max_depth}</td><td>${h.max_iter}</td><td>${h.min_samples_leaf}</td><td>${fmt(h.mae_cv, 3)} ± ${fmt(h.mae_cv_dp, 3)}</td></tr>`).join('') +
+  '<tr><td colspan="6" style="text-align:left;color:#5B6B7D">Grade testada: learning_rate ∈ {0,03; 0,1} · max_depth ∈ {4; 8} · max_iter ∈ {300; 600} · min_samples_leaf = 40 → 8 combinações × 5 dobras temporais.</td></tr>';
+</script>
+</body>
+</html>
