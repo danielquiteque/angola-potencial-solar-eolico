@@ -12,7 +12,7 @@ etl = (RAIZ / "src" / "01_etl_nasa_power.py").read_text(encoding="utf-8")
 partes = re.split(r"\n# -{10,} (.+)\n", src)
 cabecalho, blocos = partes[0], dict(zip(partes[1::2], partes[2::2]))
 cabecalho = cabecalho.split('"""', 2)[2].replace('matplotlib.use("Agg")\n', "")
-cabecalho = cabecalho.replace('RAIZ = Path(__file__).resolve().parents[1]', 'RAIZ = Path.cwd().parent if Path.cwd().name == "notebooks" else Path.cwd()')
+cabecalho = cabecalho.replace('RAIZ = Path(__file__).resolve().parents[1]', 'RAIZ = Path.cwd()  # a célula de preparação já deixou o notebook na raiz do projeto')
 
 md, code = nbf.v4.new_markdown_cell, nbf.v4.new_code_cell
 nb = nbf.v4.new_notebook()
@@ -35,6 +35,37 @@ Este notebook percorre o projeto **passo a passo**. Cada etapa começa com uma e
 | 7 | Mapas e gráficos | Cartografia |
 | 8 | Exportar para a página web (GitHub Pages) | Deploy |
 """))
+
+c.append(md("""## Preparação do ambiente (rode esta célula primeiro)
+Funciona **no Google Colab, no Jupyter local ou no VS Code**:
+- se os dados já estiverem na pasta (repositório clonado), não faz nada;
+- se você abriu o notebook sozinho (por exemplo, no **Colab**, que começa na pasta vazia `/content`), ela **clona o repositório do GitHub**, que já traz os dados processados, e entra na pasta do projeto;
+- instala o `geopandas` se ele não estiver disponível.
+
+[![Abrir no Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/danielquiteque/angola-potencial-solar-eolico/blob/main/notebooks/projeto_guiado.ipynb)
+"""))
+c.append(code("""import os, subprocess, sys
+from pathlib import Path
+
+REPO = "https://github.com/danielquiteque/angola-potencial-solar-eolico.git"
+ARQ = Path("data/processed/power_mensal.csv")
+
+if ARQ.exists():
+    pass                                   # já está na raiz do projeto
+elif (Path("..") / ARQ).exists():
+    os.chdir("..")                         # notebook aberto de dentro de notebooks/
+else:
+    if not Path("angola-potencial-solar-eolico").exists():
+        subprocess.run(["git", "clone", "-q", "--depth", "1", REPO], check=True)
+    os.chdir("angola-potencial-solar-eolico")
+
+try:
+    import geopandas  # noqa: F401
+except ImportError:
+    subprocess.run([sys.executable, "-m", "pip", "install", "-q", "geopandas"], check=True)
+
+print("Pasta do projeto:", Path.cwd())
+print("Dados encontrados:", ARQ.exists())"""))
 
 c.append(md("""## Passo 0 · Contexto
 - Angola gera a maior parte da eletricidade em **hidrelétricas no norte** (rio Kwanza), e só cerca de **48% da população tem acesso à eletricidade** (Banco Mundial, WDI 2022).
@@ -59,7 +90,7 @@ c.append(md("""## Passo 1 · Coleta dos dados (ETL)
 
 O download de 415 pontos leva de 1 a 3 minutos (6 requisições em paralelo). Os dados já estão em `data/processed/`. Para baixar de novo, mude `BAIXAR = True`.
 """))
-c.append(code("BAIXAR = False\nif BAIXAR:\n    %run ../src/01_etl_nasa_power.py"))
+c.append(code("BAIXAR = False\nif BAIXAR:\n    %run src/01_etl_nasa_power.py"))
 c.append(md("<details><summary><b>Ver o código completo do ETL</b> (<code>src/01_etl_nasa_power.py</code>)</summary>\n\n```python\n" + etl + "\n```\n</details>"))
 
 c.append(md("""## Passo 2 · Carregar e checar os dados
@@ -140,7 +171,7 @@ c.append(md("""## Passo 8 · Exportar para a página web
 Salvamos um JSON com os indicadores de cada ponto, as zonas, as métricas e o ranking das províncias. O script `src/03_pagina_web.py` coloca esses dados dentro de `docs/index.html`, que o **GitHub Pages** publica: um mapa interativo (Leaflet) e gráficos (Chart.js).
 """))
 c.append(code(blocos["dados para a página web"].strip()))
-c.append(code("%run ../src/03_pagina_web.py"))
+c.append(code("%run src/03_pagina_web.py"))
 
 c.append(md("""## Conclusões
 1. **O sul é o grande polo renovável de Angola.** Cunene, Cuando Cubango, Huíla e Namibe somam a maior produtividade fotovoltaica (cerca de 1 750 a 1 860 kWh/kWp/ano) com os melhores ventos do país.

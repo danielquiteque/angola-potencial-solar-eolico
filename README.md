@@ -5,7 +5,8 @@
 Projeto final do **Future Tech Leaders Brasil – Space Tech Bootcamp 2026 (PNUD)** · Autor: **Daniel Quiteque**
 
 🌐 **Página interativa:** https://danielquiteque.github.io/angola-potencial-solar-eolico/
-📓 **Projeto guiado passo a passo:** [`notebooks/projeto_guiado.ipynb`](notebooks/projeto_guiado.ipynb)
+📓 **Projeto guiado passo a passo:** [`notebooks/projeto_guiado.ipynb`](notebooks/projeto_guiado.ipynb)  
+[![Abrir no Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/danielquiteque/angola-potencial-solar-eolico/blob/main/notebooks/projeto_guiado.ipynb) · No Colab, rode a primeira célula (**Preparação do ambiente**): ela baixa o repositório com os dados automaticamente.
 
 ---
 
